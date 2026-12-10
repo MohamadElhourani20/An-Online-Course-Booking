@@ -24,6 +24,15 @@ class AuthTest extends TestCase
         ], $overrides);
     }
 
+    public function test_unauthenticated_request_without_json_accept_header_gets_401_not_500(): void
+    {
+        $this->get('/api/admin/dashboard', ['Accept' => 'text/html'])
+            ->assertUnauthorized()
+            ->assertJsonPath('code', 'unauthenticated');
+
+        $this->get('/api/auth/user')->assertUnauthorized();
+    }
+
     public function test_student_can_register_and_is_logged_in(): void
     {
         $this->postJson('/api/auth/register', $this->validRegistration())

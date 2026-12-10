@@ -1,5 +1,7 @@
 # Limitations
 
+> **An Online Course Booking and Management System** · Student: Kareem Ribhy Jarbou (ID 20212404) · Supervisor: HAMZA ALHOURANI · Al Azhar University – Gaza, Computer Systems Engineering · 2026/2027
+
 ## Functional (by design or scope)
 * No payments, invoices or prices (explicitly out of scope).
 * No live video, course content / lessons, quizzes, certificates or ratings: a "course" is a schedulable offering
@@ -14,12 +16,13 @@
 ## Technical
 * **Database engine:** developed and tested on **MariaDB 10.4** (XAMPP), not on Oracle MySQL. The schema uses
   standard features, but it has not been executed on MySQL 8 in this project.
-* **Database account:** the local `root` account without a password is used because the XAMPP grant table is
-  corrupt (see `docs/SECURITY_REPORT.md`, S-1).
+* **Database account:** the application uses a least-privilege MariaDB user (grant tables were repaired, see
+  `MARIADB_PRIVILEGE_TABLE_FIX.md`). The XAMPP `root` account still has XAMPP's default empty password.
 * **PHP GD extension** is not installed on the reference machine, so no server-side image resizing or thumbnails
   are generated; original uploads are served as they are (max 2 MB).
-* The PHP built-in server is single-threaded and slow on Windows (several hundred milliseconds per request,
-  more on the first request); this makes Playwright runs slow but not incorrect.
+* The PHP built-in server is single-threaded (`PHP_CLI_SERVER_WORKERS` is not supported on Windows). With OPcache
+  enabled a simple endpoint answers in about 70 ms; without it about 350 ms (measured on the reference machine,
+  see `PERFORMANCE_INVESTIGATION.md`). Logins take about 1 s because bcrypt cost 12 is used deliberately.
 * Rate limiting and sessions use the database; a multi-server deployment needs Redis.
 * The app was only run in development mode; **no production deployment, HTTPS or CSP** was configured.
 
@@ -27,6 +30,9 @@
 * The browser used for the end-to-end tests and screenshots was **Microsoft Edge** (Chromium engine) because the
   Playwright browser download is blocked in the working environment. Firefox and Safari were not tested.
 * No load / stress tests and no external penetration test were performed.
+* The final E2E run covers 19 tests on one browser (Edge) and one worker; earlier runs against the Vite *development* server hit the 120 s per-test limit because that server is slow (root cause in `PERFORMANCE_INVESTIGATION.md`); the limit was not raised.
+* Earlier aborted E2E runs against the *demo* database left one "E2E Workflow Course" course and one E2E-registered student there; they were kept because deleting project data was not allowed. The final run used the isolated `course_booking_e2e` database.
+* `composer audit` reports one advisory fixed in Laravel 12.77.0 (not applicable to this code, see `SECURITY_REPORT.md` S-2).
 * Accessibility was addressed in the code (labels, landmarks, focus, dialogs) but no automated audit
   (e.g. axe) or screen-reader test was executed.
 
@@ -36,6 +42,4 @@
 * All people, e-mail addresses, phone numbers and addresses in the demo data are fictional placeholders.
 
 ## Documentation
-* Author name, student ID and supervisor were intentionally left out of the repository and must be added by
-  the author where the university template requires them.
-* The Gantt chart is a **plan**, not a record of the actual schedule.
+* The planned Gantt chart (`diagrams/png/11b-gantt-planned.png`) is an indicative **plan**. The recorded Gantt chart (`11a`) is derived from file-creation timestamps and shows what was actually done, all on 10 Dec 2026.

@@ -25,3 +25,6 @@ backup/mysql-grants/
 
 # local launcher state/logs
 .run/
+
+# Delivery archive
+Kareem_Graduation_Report_Materials.zip

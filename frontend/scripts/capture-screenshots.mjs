@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const out = join(here, '..', '..', 'screenshots')
+const out = process.env.SHOT_DIR ?? join(here, '..', '..', 'screenshots')
 const base = process.env.E2E_BASE_URL ?? 'http://localhost:5173'
 const password = 'Password@123' // fictional demo password (see docs/INSTALLATION_GUIDE.md)
 const channel = process.env.PW_CHANNEL || undefined
@@ -135,6 +135,16 @@ console.log('student')
       await book.click()
       await page.waitForTimeout(500)
       await shot(page, 'student', '06-booking-confirmation-dialog', { full: false })
+      // complete the booking (run against the isolated test database only)
+      if (process.env.COMPLETE_BOOKING === '1') {
+        await page.getByRole('button', { name: 'Confirm booking' }).click()
+        await page
+          .getByText(/BK-[A-Z0-9]{8}/)
+          .first()
+          .waitFor({ timeout: 30000 })
+          .catch(() => {})
+        await shot(page, 'student', '09-booking-confirmed', { full: false })
+      }
     }
   }
   await context.close()
@@ -200,6 +210,15 @@ console.log('admin')
   for (const [name, path] of pages) {
     await page.goto(`${base}${path}`)
     await shot(page, 'admin', name)
+  }
+  // course approval: open the approve dialog of the first pending course (not confirmed)
+  await page.goto(`${base}/admin/courses?status=pending`)
+  await settle(page)
+  const approve = page.getByRole('button', { name: /^Approve / }).first()
+  if (await approve.isVisible().catch(() => false)) {
+    await approve.click()
+    await page.waitForTimeout(500)
+    await shot(page, 'admin', '13-course-approval-dialog', { full: false })
   }
   // role-based access: an administrator cannot open the student area
   await page.goto(`${base}/student`)

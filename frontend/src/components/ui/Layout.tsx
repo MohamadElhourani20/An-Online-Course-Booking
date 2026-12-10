@@ -105,7 +105,7 @@ export function Badge({
 
 /** Responsive table container (horizontal scroll on small screens). */
 export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto">{children}</div>
+  return <div className="relative overflow-x-auto">{children}</div>
 }
 
 export const th = 'px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase'

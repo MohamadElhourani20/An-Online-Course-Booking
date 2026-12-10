@@ -24,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         $middleware->throttleApi();
 
+        // This application has no server-rendered login page. Without this, an unauthenticated request that
+        // omits "Accept: application/json" made Laravel look for a "login" route and answer 500 instead of 401.
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->alias([
             'role' => EnsureRole::class,
             'active' => EnsureUserIsActive::class,
