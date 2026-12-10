@@ -1,0 +1,596 @@
+openapi: 3.0.3
+info:
+  title: Online Course Booking and Management System API
+  version: 1.0.0
+  description: |
+    REST API used by the React single-page application.
+
+    **Authentication** – Laravel Sanctum in SPA (cookie) mode:
+    1. `GET /sanctum/csrf-cookie` (sets the `XSRF-TOKEN` and session cookies);
+    2. send the cookie value in the `X-XSRF-TOKEN` header on every state-changing request;
+    3. `POST /api/auth/login`.
+
+    All errors are JSON: `{ "message": string, "code"?: string, "errors"?: { field: string[] } }`.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local Laravel server (the Vite dev server on :5173 proxies /api to it)
+tags:
+  - name: Auth
+  - name: Public
+  - name: Student
+  - name: Instructor
+  - name: Admin
+  - name: Account
+security:
+  - cookieAuth: []
+paths:
+  /sanctum/csrf-cookie:
+    get:
+      tags: [Auth]
+      summary: Initialise CSRF protection
+      security: []
+      responses:
+        '204': { description: Cookies set }
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a student or instructor
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation, role]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, description: Upper and lower case letters and a digit }
+                password_confirmation: { type: string }
+                role: { type: string, enum: [student, instructor] }
+                phone: { type: string }
+                headline: { type: string, maxLength: 120 }
+      responses:
+        '201': { description: Account created and logged in, content: { application/json: { schema: { $ref: '#/components/schemas/UserEnvelope' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                remember: { type: boolean }
+      responses:
+        '200': { description: Logged in, content: { application/json: { schema: { $ref: '#/components/schemas/UserEnvelope' } } } }
+        '403': { description: Account suspended (code `account_suspended`), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /api/auth/user:
+    get:
+      tags: [Auth]
+      summary: Current user
+      responses:
+        '200': { description: The authenticated user, content: { application/json: { schema: { $ref: '#/components/schemas/UserEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request a password reset link
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Set a new password with a reset token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, email, password, password_confirmation]
+              properties:
+                token: { type: string }
+                email: { type: string, format: email }
+                password: { type: string }
+                password_confirmation: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/profile:
+    put:
+      tags: [Account]
+      summary: Update own profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                phone: { type: string, nullable: true }
+                bio: { type: string, nullable: true }
+                headline: { type: string, nullable: true, description: Instructors only }
+                expertise: { type: string, nullable: true }
+                website: { type: string, format: uri, nullable: true }
+      responses:
+        '200': { description: Updated user, content: { application/json: { schema: { $ref: '#/components/schemas/UserEnvelope' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/profile/password:
+    put:
+      tags: [Account]
+      summary: Change own password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password: { type: string }
+                password: { type: string }
+                password_confirmation: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/notifications:
+    get:
+      tags: [Account]
+      summary: List own notifications
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: Paginated notifications plus `unread_count` }
+  /api/notifications/unread-count:
+    get:
+      tags: [Account]
+      summary: Number of unread notifications
+      responses:
+        '200': { description: "{ data: { unread_count } }" }
+  /api/notifications/read-all:
+    post:
+      tags: [Account]
+      summary: Mark all notifications as read
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+  /api/notifications/{id}/read:
+    post:
+      tags: [Account]
+      summary: Mark one notification as read (own notifications only; others give 404)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: The notification }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/categories:
+    get: { tags: [Public], summary: List categories, security: [], responses: { '200': { description: "{ data: Category[] }" } } }
+  /api/languages:
+    get: { tags: [Public], summary: List active languages, security: [], responses: { '200': { description: "{ data: Language[] }" } } }
+  /api/instructors:
+    get: { tags: [Public], summary: List instructors that have published courses, security: [], responses: { '200': { description: "{ data: {id, name}[] }" } } }
+  /api/stats:
+    get: { tags: [Public], summary: Public counters for the home page, security: [], responses: { '200': { description: "{ data: { published_courses, instructors, students, bookings } }" } } }
+  /api/courses:
+    get:
+      tags: [Public]
+      summary: Search the public catalogue (published, not finished courses)
+      security: []
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, description: Category id or slug, schema: { type: string } }
+        - { name: language, in: query, schema: { type: integer } }
+        - { name: level, in: query, schema: { type: string, enum: [beginner, intermediate, advanced] } }
+        - { name: instructor, in: query, schema: { type: integer } }
+        - { name: availability, in: query, schema: { type: string, enum: [open] } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, start_date, title], default: start_date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+      responses:
+        '200': { description: Paginated courses, content: { application/json: { schema: { $ref: '#/components/schemas/CoursePage' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/courses/{slug}:
+    get:
+      tags: [Public]
+      summary: Course details (404 for unpublished courses unless owner/admin)
+      security: []
+      parameters: [{ name: slug, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: The course, content: { application/json: { schema: { $ref: '#/components/schemas/CourseEnvelope' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/newsletter/subscribe:
+    post:
+      tags: [Public]
+      summary: Subscribe to the newsletter (5 requests / minute / IP)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } }
+      responses:
+        '201': { $ref: '#/components/responses/Message' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/student/dashboard:
+    get: { tags: [Student], summary: Student dashboard statistics, responses: { '200': { description: 'stats, upcoming, history, notifications' }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  /api/bookings:
+    get:
+      tags: [Student]
+      summary: Own bookings
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [confirmed, cancelled] } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: Paginated bookings, content: { application/json: { schema: { $ref: '#/components/schemas/BookingPage' } } } }
+    post:
+      tags: [Student]
+      summary: Book a course (transaction + row lock; 20 requests / minute)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [course_id], properties: { course_id: { type: integer } } } } }
+      responses:
+        '201': { description: Booking created, content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '404': { description: course_not_found }
+        '409': { description: "`course_full` or `duplicate_booking`" }
+        '422': { description: "`course_unavailable`, `enrollment_closed` or `course_started`" }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/bookings/{booking}:
+    get:
+      tags: [Student]
+      summary: One own booking (other students' bookings give 403)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: The booking, content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/bookings/{booking}/cancel:
+    post:
+      tags: [Student]
+      summary: Cancel own booking (only while the course starts in more than 24 h)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 255 } } } } }
+      responses:
+        '200': { description: Cancelled booking, content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '409': { description: already_cancelled }
+        '422': { description: "cancellation_window_closed" }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/instructor/dashboard:
+    get: { tags: [Instructor], summary: Instructor dashboard statistics, responses: { '200': { description: 'stats, courses, recent_bookings' } } }
+  /api/instructor/courses:
+    get:
+      tags: [Instructor]
+      summary: Own courses
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/CourseStatus' } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: Paginated courses, content: { application/json: { schema: { $ref: '#/components/schemas/CoursePage' } } } }
+    post:
+      tags: [Instructor]
+      summary: Create a course (status draft)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CourseInput' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CourseEnvelope' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/instructor/courses/{course}:
+    parameters: [{ name: course, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Instructor]
+      summary: One own course (including rejection reason)
+      responses:
+        '200': { description: The course, content: { application/json: { schema: { $ref: '#/components/schemas/CourseEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Instructor]
+      summary: Update a course (multipart updates use POST with `_method=PUT`)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CourseInput' }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/CourseEnvelope' } } } }
+        '409': { description: "`course_locked` – pending courses cannot be edited; published courses only allow schedule/capacity/enrollment changes" }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Instructor]
+      summary: Delete a course without confirmed bookings
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '409': { description: course_has_bookings }
+  /api/instructor/courses/{course}/submit:
+    post: { tags: [Instructor], summary: Submit a draft or rejected course for approval, parameters: [{ name: course, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Course now pending }, '409': { description: Invalid status transition } } }
+  /api/instructor/courses/{course}/publish:
+    post: { tags: [Instructor], summary: Publish an approved course, parameters: [{ name: course, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Course now published }, '409': { description: Invalid status transition } } }
+  /api/instructor/courses/{course}/unpublish:
+    post: { tags: [Instructor], summary: Unpublish a published course, parameters: [{ name: course, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Course now approved }, '409': { description: Invalid status transition } } }
+  /api/instructor/courses/{course}/students:
+    get:
+      tags: [Instructor]
+      summary: Students of an own course
+      parameters:
+        - { name: course, in: path, required: true, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string, enum: [confirmed, cancelled, all], default: confirmed } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: Paginated bookings with student info and a `course` summary }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/admin/dashboard:
+    get: { tags: [Admin], summary: 'Totals, charts, pending courses and recent activity', responses: { '200': { description: AdminDashboard } } }
+  /api/admin/reports:
+    get:
+      tags: [Admin]
+      summary: Reports for a period
+      parameters: [{ name: months, in: query, schema: { type: integer, minimum: 1, maximum: 12, default: 6 } }]
+      responses: { '200': { description: AdminReports } }
+  /api/admin/activity-logs:
+    get: { tags: [Admin], summary: Activity log, parameters: [{ $ref: '#/components/parameters/Page' }], responses: { '200': { description: Paginated activity } } }
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      summary: List users
+      parameters:
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended] } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+      responses: { '200': { description: Paginated users } }
+    post:
+      tags: [Admin]
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, role, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                role: { $ref: '#/components/schemas/Role' }
+                phone: { type: string }
+                password: { type: string }
+      responses: { '201': { description: Created }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /api/admin/users/{user}:
+    parameters: [{ name: user, in: path, required: true, schema: { type: integer } }]
+    get: { tags: [Admin], summary: One user, responses: { '200': { description: The user } } }
+    put: { tags: [Admin], summary: Update a user (role locked once the user has courses or bookings), responses: { '200': { description: Updated }, '409': { description: role_locked }, '422': { $ref: '#/components/responses/ValidationError' } } }
+    delete: { tags: [Admin], summary: Soft-delete a user (not yourself), responses: { '200': { $ref: '#/components/responses/Message' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { description: user_has_active_courses } } }
+  /api/admin/users/{user}/suspend:
+    post: { tags: [Admin], summary: Suspend a user and end their sessions, parameters: [{ name: user, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Suspended user } } }
+  /api/admin/users/{user}/reactivate:
+    post: { tags: [Admin], summary: Reactivate a user, parameters: [{ name: user, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Active user } } }
+  /api/admin/courses:
+    get:
+      tags: [Admin]
+      summary: List all courses
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/CourseStatus' } }
+        - { name: category, in: query, schema: { type: integer } }
+        - { name: instructor, in: query, schema: { type: integer } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+      responses: { '200': { description: Paginated courses, content: { application/json: { schema: { $ref: '#/components/schemas/CoursePage' } } } } }
+  /api/admin/courses/{course}:
+    parameters: [{ name: course, in: path, required: true, schema: { type: integer } }]
+    get: { tags: [Admin], summary: One course, responses: { '200': { description: The course } } }
+    delete: { tags: [Admin], summary: Delete a course without confirmed bookings, responses: { '200': { $ref: '#/components/responses/Message' }, '409': { description: course_has_bookings } } }
+  /api/admin/courses/{course}/approve:
+    post: { tags: [Admin], summary: Approve a pending course, parameters: [{ name: course, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Approved }, '409': { description: Invalid status transition } } }
+  /api/admin/courses/{course}/reject:
+    post:
+      tags: [Admin]
+      summary: Reject a pending course
+      parameters: [{ name: course, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 255 } } } } }
+      responses: { '200': { description: Rejected }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /api/admin/courses/{course}/publish:
+    post: { tags: [Admin], summary: Publish an approved course, parameters: [{ name: course, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Published } } }
+  /api/admin/courses/{course}/unpublish:
+    post: { tags: [Admin], summary: Unpublish a course, parameters: [{ name: course, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Approved again } } }
+  /api/admin/bookings:
+    get:
+      tags: [Admin]
+      summary: List all bookings
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [confirmed, cancelled] } }
+        - { name: course, in: query, schema: { type: integer } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+      responses: { '200': { description: Paginated bookings, content: { application/json: { schema: { $ref: '#/components/schemas/BookingPage' } } } } }
+  /api/admin/bookings/{booking}/cancel:
+    post: { tags: [Admin], summary: Cancel any booking (no time restriction), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: Cancelled }, '409': { description: already_cancelled } } }
+  /api/admin/categories:
+    get: { tags: [Admin], summary: List categories with course counts, responses: { '200': { description: Categories } } }
+    post: { tags: [Admin], summary: Create a category, responses: { '201': { description: Created }, '422': { $ref: '#/components/responses/ValidationError' } } }
+  /api/admin/categories/{category}:
+    parameters: [{ name: category, in: path, required: true, schema: { type: integer } }]
+    put: { tags: [Admin], summary: Update a category, responses: { '200': { description: Updated } } }
+    delete: { tags: [Admin], summary: Delete an unused category, responses: { '200': { $ref: '#/components/responses/Message' }, '409': { description: category_in_use } } }
+  /api/admin/languages:
+    get: { tags: [Admin], summary: List all languages, responses: { '200': { description: Languages } } }
+    post: { tags: [Admin], summary: Create a language, responses: { '201': { description: Created } } }
+  /api/admin/languages/{language}:
+    parameters: [{ name: language, in: path, required: true, schema: { type: integer } }]
+    put: { tags: [Admin], summary: Update a language, responses: { '200': { description: Updated } } }
+    delete: { tags: [Admin], summary: Delete an unused language, responses: { '200': { $ref: '#/components/responses/Message' }, '409': { description: language_in_use } } }
+  /api/admin/newsletter-subscribers:
+    get: { tags: [Admin], summary: List subscribers, parameters: [{ $ref: '#/components/parameters/Page' }], responses: { '200': { description: Paginated subscribers } } }
+  /api/admin/newsletter-subscribers/{subscriber}/toggle:
+    post: { tags: [Admin], summary: Activate / deactivate a subscriber, parameters: [{ name: subscriber, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: Updated subscriber } } }
+  /api/admin/newsletter-subscribers/{subscriber}:
+    delete: { tags: [Admin], summary: Remove a subscriber, parameters: [{ name: subscriber, in: path, required: true, schema: { type: integer } }], responses: { '200': { $ref: '#/components/responses/Message' } } }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+      description: Sanctum SPA session cookie. State-changing requests also need the `X-XSRF-TOKEN` header.
+  parameters:
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    Id: { name: booking, in: path, required: true, schema: { type: integer } }
+  responses:
+    Message:
+      description: Success message
+      content: { application/json: { schema: { type: object, properties: { message: { type: string } } } } }
+    Unauthenticated:
+      description: Not logged in or session expired (`unauthenticated`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: Role or ownership check failed (`forbidden`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Resource does not exist or is not visible to the caller (`not_found`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    TooManyRequests:
+      description: Rate limit exceeded (`too_many_requests`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    ValidationError:
+      description: Validation failed
+      content: { application/json: { schema: { $ref: '#/components/schemas/ValidationError' } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+        code: { type: string, example: course_full }
+    ValidationError:
+      type: object
+      properties:
+        message: { type: string }
+        errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
+    Role: { type: string, enum: [student, instructor, admin] }
+    CourseStatus: { type: string, enum: [draft, pending, approved, rejected, published] }
+    PageMeta:
+      type: object
+      properties:
+        current_page: { type: integer }
+        last_page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        from: { type: integer, nullable: true }
+        to: { type: integer, nullable: true }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { type: string, enum: [active, suspended] }
+        phone: { type: string, nullable: true }
+        bio: { type: string, nullable: true }
+        last_login_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        instructor_profile: { type: object, nullable: true, properties: { headline: { type: string }, expertise: { type: string }, website: { type: string } } }
+    UserEnvelope:
+      type: object
+      properties: { data: { $ref: '#/components/schemas/User' } }
+    Course:
+      type: object
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        description: { type: string }
+        level: { type: string, enum: [beginner, intermediate, advanced] }
+        image_url: { type: string, nullable: true }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        duration_hours: { type: integer }
+        capacity: { type: integer }
+        seats_taken: { type: integer }
+        seats_left: { type: integer }
+        enrollment_open: { type: boolean }
+        enrollment_status: { type: string, enum: [open, full, closed] }
+        status: { $ref: '#/components/schemas/CourseStatus' }
+        rejection_reason: { type: string, nullable: true, description: Only visible to the owner and administrators }
+        category: { type: object, properties: { id: { type: integer }, name: { type: string }, slug: { type: string } } }
+        language: { type: object, properties: { id: { type: integer }, name: { type: string }, code: { type: string } } }
+        instructor: { type: object, properties: { id: { type: integer }, name: { type: string }, headline: { type: string, nullable: true }, bio: { type: string, nullable: true } } }
+        my_booking: { type: object, nullable: true, properties: { id: { type: integer }, reference: { type: string }, can_cancel: { type: boolean } } }
+    CourseEnvelope:
+      type: object
+      properties: { data: { $ref: '#/components/schemas/Course' } }
+    CoursePage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Course' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+    CourseInput:
+      type: object
+      required: [title, summary, description, category_id, language_id, level, start_date, end_date, duration_hours, capacity]
+      properties:
+        title: { type: string, minLength: 5, maxLength: 150 }
+        summary: { type: string, minLength: 10, maxLength: 300 }
+        description: { type: string, minLength: 30, maxLength: 10000 }
+        category_id: { type: integer }
+        language_id: { type: integer }
+        level: { type: string, enum: [beginner, intermediate, advanced] }
+        start_date: { type: string, format: date, description: 'On or after today (creation)' }
+        end_date: { type: string, format: date }
+        duration_hours: { type: integer, minimum: 1, maximum: 1000 }
+        capacity: { type: integer, minimum: 1, maximum: 10000 }
+        enrollment_open: { type: boolean }
+        image: { type: string, format: binary, description: 'JPG, PNG or WebP, max 2 MB, min 300x150 px' }
+        remove_image: { type: boolean }
+    Booking:
+      type: object
+      properties:
+        id: { type: integer }
+        reference: { type: string, example: BK-7F3KQ9AD }
+        status: { type: string, enum: [confirmed, cancelled] }
+        booked_at: { type: string, format: date-time }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        cancellation_reason: { type: string, nullable: true }
+        can_cancel: { type: boolean }
+        course: { $ref: '#/components/schemas/Course' }
+        student: { type: object, properties: { id: { type: integer }, name: { type: string }, email: { type: string } } }
+    BookingEnvelope:
+      type: object
+      properties: { data: { $ref: '#/components/schemas/Booking' } }
+    BookingPage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Booking' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }

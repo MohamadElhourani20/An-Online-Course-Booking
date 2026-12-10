@@ -1,0 +1,27 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Secrets – never commit real environment files
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output (each sub-project has its own .gitignore too)
+node_modules/
+vendor/
+dist/
+
+# Logs and temporary files
+*.log
+tmp/
+
+# Large archive of the original project (the extracted copy in backup/ is kept)
+backup/*.zip
+backup/mysql-grants/
+
+# local launcher state/logs
+.run/

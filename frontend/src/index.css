@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. The palette keeps the identity of the original project:
+ * deep navy (#002147), warm yellow (#FDC800), soft blue-grey background
+ * (#F0F4F9) and teal (#00B2B2).
+ * System fonts are used on purpose: no web font has to be downloaded,
+ * which keeps pages light on slow connections.
+ */
+@theme {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+
+  --color-navy-50: #f0f4f9;
+  --color-navy-100: #e2ebf5;
+  --color-navy-200: #c4d5ea;
+  --color-navy-300: #9bb8da;
+  --color-navy-400: #6a92c4;
+  --color-navy-500: #3a6aa8;
+  --color-navy-600: #20528f;
+  --color-navy-700: #164076;
+  --color-navy-800: #0a2f5c;
+  --color-navy-900: #002147;
+  --color-navy-950: #001633;
+
+  --color-accent-50: #fffaeb;
+  --color-accent-100: #fff4c2;
+  --color-accent-300: #ffe066;
+  --color-accent-400: #ffd633;
+  --color-accent-500: #fdc800;
+  --color-accent-600: #e0b000;
+
+  --color-teal-50: #e6f8f8;
+  --color-teal-100: #ccf1f1;
+  --color-teal-500: #00b2b2;
+  --color-teal-600: #009494;
+  --color-teal-700: #007575;
+
+  --radius-card: 0.75rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-navy-50 font-sans text-slate-800 antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-navy-900;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-navy-600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Native <dialog> backdrop */
+dialog::backdrop {
+  background: rgb(0 22 51 / 0.55);
+}
